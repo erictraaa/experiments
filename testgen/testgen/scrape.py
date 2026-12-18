@@ -63,10 +63,20 @@ class ArchiveClient:
             self.s.headers["Cookie"] = cfg.cookie
 
     def _get(self, url, **kw):
-        time.sleep(self.cfg.crawl_delay_s)
-        r = self.s.get(url, timeout=60, **kw)
-        r.raise_for_status()
-        return r
+        import requests
+
+        for attempt in range(4):
+            time.sleep(self.cfg.crawl_delay_s * (1 + 3 * attempt))
+            try:
+                r = self.s.get(url, timeout=60, **kw)
+                if r.status_code in (429, 502, 503, 504) and attempt < 3:
+                    continue
+                r.raise_for_status()
+                return r
+            except (requests.ConnectionError, requests.Timeout):
+                if attempt == 3:
+                    raise
+        raise RuntimeError(f"Abruf fehlgeschlagen: {url}")
 
     def filters(self) -> dict:
         return self._get(f"{API}/tests/filters").json()
@@ -84,7 +94,7 @@ class ArchiveClient:
             page += 1
 
 
-def run_scrape(cfg: Config, from_list: str | None = None, log=print) -> int:
+def run_scrape(cfg: Config, limit: int | None = None, log=print) -> int:
     cfg.raw_dir.mkdir(parents=True, exist_ok=True)
     mpath = cfg.data_dir / "manifest.jsonl"
     known = set()
@@ -103,6 +113,8 @@ def run_scrape(cfg: Config, from_list: str | None = None, log=print) -> int:
     with mpath.open("a", encoding="utf-8") as mf:
         for t in client.iter_tests():
             tid = str(t.get("id"))
+            if limit is not None and new >= limit:
+                break
             if tid in known or not t.get("links"):
                 continue
             folder = cfg.raw_dir / _safe(t.get("teacher")) / _safe(t.get("subject"))
@@ -133,7 +145,7 @@ def run_scrape(cfg: Config, from_list: str | None = None, log=print) -> int:
                 "teacher": t.get("teacher", ""),
                 "subject": t.get("subject", ""),
                 "grade": t.get("grade", ""),
-                "title": t.get("title", ""),
+                "title": t.get("title") or f"{t.get('subject', '')} {t.get('testDate', '')}".strip(),
                 "test_date": t.get("testDate", ""),
                 "num_images": len(images),
                 "sha256": hashlib.sha256(pdf.read_bytes()).hexdigest(),

@@ -45,7 +45,9 @@ def detect_teacher_names(text: str) -> list[str]:
 def anonymize(text: str, names: list[str], title: str = "TEST") -> str:
     out = EMAIL_RE.sub("", text)
     for name in sorted(set(n for n in names if n), key=len, reverse=True):
-        out = re.sub(re.escape(name), "", out, flags=re.I)
+        # Wortgrenzen + Groß/Kleinschreibung beachten, damit z. B. das Kürzel "STAN"
+        # nicht aus "Verstand" gelöscht wird
+        out = re.sub(rf"(?<!\w){re.escape(name)}(?!\w)", "", out)
         # Nachnamen auch einzeln entfernen (z. B. "Huber" aus "Mag. Huber")
         last = name.split()[-1].strip(".")
         if len(last) > 3 and last[0].isupper():

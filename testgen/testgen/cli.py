@@ -17,7 +17,8 @@ def main(argv=None):
     ap.add_argument("--backend", choices=["anthropic", "ollama", "mock"], help="überschreibt config.toml")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
-    sub.add_parser("scrape", help="alle Tests aus dem Online-Archiv laden")
+    s = sub.add_parser("scrape", help="alle Tests aus dem Online-Archiv laden")
+    s.add_argument("--limit", type=int, help="nur so viele neue Tests laden (zum Ausprobieren)")
 
     s = sub.add_parser("extract", help="Text + Layout aus den PDFs ziehen")
     s.add_argument("--ocr", action="store_true", help="Scans mit Claude transkribieren (kostet Tokens)")
@@ -51,7 +52,7 @@ def main(argv=None):
 
     if args.cmd == "scrape":
         from .scrape import run_scrape
-        run_scrape(cfg)
+        run_scrape(cfg, args.limit)
     elif args.cmd == "extract":
         from .extract import run_extract
         ocr = None

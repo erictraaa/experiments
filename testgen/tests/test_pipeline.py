@@ -125,6 +125,7 @@ def test_structure_and_anonymize():
     names = detect_teacher_names(text)
     assert any("Huber" in n for n in names)
     assert "Huber" not in anonymize(text, names)
+    assert anonymize("STAN: Verstand und Abstand", ["STAN"]) == ": Verstand und Abstand"
 
 
 class FakeClaude(BaseHTTPRequestHandler):
